@@ -5,29 +5,36 @@ class Linm < Formula
   head "https://github.com/la9527/linm.git", using: :git
 
   depends_on "cmake" => :build
+  depends_on "pkg-config" => :build
   depends_on "libssh2"
 
   def install
-    # CMake 빌드 디렉토리 생성
-    mkdir "build" do
-      system "cmake", "..",
-             "-DCMAKE_BUILD_TYPE=Release",
-             "-DCMAKE_INSTALL_PREFIX=/opt/local" # ← 지정한 경로
-      system "make", "-j#{ENV.make_jobs}"
-      system "make", "install"
-    end
+    # libssh2 경로 힌트(안전장치)
+    libssh2_prefix = Formula["libssh2"].opt_prefix
+
+    args = std_cmake_args + [
+      "-DCMAKE_PREFIX_PATH=#{libssh2_prefix}",
+      # 필요 시 아키 강제 (Apple Silicon에서 혼용될 우려가 있을 때만 켜세요)
+      # "-DCMAKE_OSX_ARCHITECTURES=arm64",
+    ]
+
+    system "cmake", "-S", ".", "-B", "build", *args
+    system "cmake", "--build", "build", "--parallel"
+    system "cmake", "--install", "build"
   end
+
 
   def caveats
     <<~EOS
-      linm has been installed to /opt/local/bin
-      Make sure /opt/local/bin is in your PATH:
-        export PATH="/opt/local/bin:$PATH"
+      linm has been installed to /opt/homebrew/bin
+      Make sure /opt/homebrew/bin is in your PATH:
+        export PATH="/opt/homebrew/bin:$PATH"
     EOS
   end
 
   test do
-    system "/opt/local/bin/linm", "--help"
+    # 최소 헬프 호출로 링크 확인 (실행만 되면 OK)
+    system "#{bin}/linm", "--help"
   end
 end
 
